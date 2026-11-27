@@ -67,7 +67,7 @@ Use Deno Deploy to host the `/api/verify` endpoint without Firebase billing.
 
 1. Create a new Deno Deploy project and set the entrypoint to `deno/verify.ts`.
 2. Add environment variables:
-   - `APP_DOMAIN=degendogs-dao.web.app` (comma-separated list to allow `firebaseapp.com` too)
+   - `APP_DOMAIN=degendogs-dao.web.app` (required, with a comma-separated list to allow `firebaseapp.com` too)
    - `NEYNAR_API_KEY=...` (optional)
 3. Set `data-api-origin` in `public/index.html` to the Deno Deploy URL.
 

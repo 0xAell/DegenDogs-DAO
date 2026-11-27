@@ -2,10 +2,9 @@ import { createClient, Errors } from "https://esm.sh/@farcaster/quick-auth@0.0.8
 
 const client = createClient();
 const rawAppDomain = Deno.env.get("APP_DOMAIN") || "";
-const appDomains = rawAppDomain
-  .split(",")
-  .map((value) => normalizeDomain(value))
-  .filter(Boolean);
+const appDomains = [
+  ...new Set(rawAppDomain.split(",").map(normalizeDomain).filter(Boolean)),
+];
 const neynarApiKey = Deno.env.get("NEYNAR_API_KEY") || "";
 const neynarApiBase = Deno.env.get("NEYNAR_API_BASE") || "https://api.neynar.com";
 
@@ -171,11 +170,7 @@ Deno.serve(async (req) => {
     }
 
     const hostDomain = hostFromHeaders(req.headers);
-    const candidateDomains = appDomains.length
-      ? appDomains
-      : [originDomain, hostDomain].filter(Boolean);
-    const uniqueDomains = Array.from(new Set(candidateDomains));
-    if (!uniqueDomains.length) {
+    if (!appDomains.length) {
       return new Response(
         JSON.stringify({
           error: "missing_domain",
@@ -197,7 +192,7 @@ Deno.serve(async (req) => {
     try {
       let payload: Awaited<ReturnType<typeof client.verifyJwt>> | null = null;
       let lastInvalid: Errors.InvalidTokenError | null = null;
-      for (const candidate of uniqueDomains) {
+      for (const candidate of appDomains) {
         try {
           payload = await client.verifyJwt({ token, domain: candidate });
           break;
@@ -222,10 +217,10 @@ Deno.serve(async (req) => {
         return new Response(
           JSON.stringify({
             error: "invalid_token",
-            attemptedDomains: uniqueDomains,
+            attemptedDomains: appDomains,
             originDomain,
             hostDomain,
-            appDomains: appDomains.length ? appDomains : undefined,
+            appDomains,
             tokenAud,
             tokenIss,
             detail: lastInvalid?.message,
