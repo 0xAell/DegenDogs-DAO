@@ -69,9 +69,9 @@ const apiOrigin = (apiOriginOverride || htmlApiOrigin).trim();
 const defaultApiBase = resolveApiBase(
   "https://degendogs-dao.ael-dev3.deno.net",
 );
+const appHostname = window.location.hostname;
 const isFirebaseHost =
-  window.location.origin.includes("web.app") ||
-  window.location.origin.includes("firebaseapp.com");
+  appHostname.endsWith(".web.app") || appHostname.endsWith(".firebaseapp.com");
 const apiBase = resolveApiBase(
   apiOrigin || (isFirebaseHost ? defaultApiBase : window.location.origin),
 );
