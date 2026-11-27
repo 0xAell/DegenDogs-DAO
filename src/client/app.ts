@@ -63,7 +63,9 @@ const debugEnabled =
 const appVersion = (document.body.dataset.appVersion || "").trim() || "unknown";
 const requestedApiOriginOverride = (urlParams.get("apiOrigin") || "").trim();
 const apiOriginOverride =
-  debugEnabled && isLocalDevHost() ? requestedApiOriginOverride : "";
+  requestedApiOriginOverride && debugEnabled && isLocalDevHost()
+    ? resolveLocalApiBase(requestedApiOriginOverride)
+    : "";
 const htmlApiOrigin = (document.body.dataset.apiOrigin || "").trim();
 const apiOrigin = (apiOriginOverride || htmlApiOrigin).trim();
 const defaultApiBase = resolveApiBase(
@@ -186,6 +188,22 @@ function resolveApiBase(raw: string) {
     base = base.replace(/\/api\/verify\/?$/, "");
   }
   return base.replace(/\/+$/, "");
+}
+
+function resolveLocalApiBase(raw: string) {
+  try {
+    const url = new URL(raw);
+    if (
+      (url.protocol === "http:" || url.protocol === "https:") &&
+      isLocalDevHost(url.hostname) &&
+      !url.username && !url.password && !url.search && !url.hash
+    ) {
+      return resolveApiBase(url.href);
+    }
+  } catch {
+    return "";
+  }
+  return "";
 }
 
 function setDebugValue(el: HTMLElement | null, text: string) {
