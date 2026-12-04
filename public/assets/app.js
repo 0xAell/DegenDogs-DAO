@@ -24,12 +24,14 @@ const urlParams = new URLSearchParams(window.location.search);
 const debugEnabled = urlParams.has("debug") || safeLocalStorageGet("debug") === "1";
 const appVersion = (document.body.dataset.appVersion || "").trim() || "unknown";
 const requestedApiOriginOverride = (urlParams.get("apiOrigin") || "").trim();
-const apiOriginOverride = debugEnabled && isLocalDevHost() ? requestedApiOriginOverride : "";
+const apiOriginOverride = requestedApiOriginOverride && debugEnabled && isLocalDevHost()
+    ? resolveLocalApiBase(requestedApiOriginOverride)
+    : "";
 const htmlApiOrigin = (document.body.dataset.apiOrigin || "").trim();
 const apiOrigin = (apiOriginOverride || htmlApiOrigin).trim();
 const defaultApiBase = resolveApiBase("https://degendogs-dao.ael-dev3.deno.net");
-const isFirebaseHost = window.location.origin.includes("web.app") ||
-    window.location.origin.includes("firebaseapp.com");
+const appHostname = window.location.hostname;
+const isFirebaseHost = appHostname.endsWith(".web.app") || appHostname.endsWith(".firebaseapp.com");
 const apiBase = resolveApiBase(apiOrigin || (isFirebaseHost ? defaultApiBase : window.location.origin));
 const apiVerifyUrl = `${apiBase}/api/verify`;
 const fallbackVerifyUrl = `${defaultApiBase}/api/verify`;
@@ -129,6 +131,20 @@ function resolveApiBase(raw) {
         base = base.replace(/\/api\/verify\/?$/, "");
     }
     return base.replace(/\/+$/, "");
+}
+function resolveLocalApiBase(raw) {
+    try {
+        const url = new URL(raw);
+        if ((url.protocol === "http:" || url.protocol === "https:") &&
+            isLocalDevHost(url.hostname) &&
+            !url.username && !url.password && !url.search && !url.hash) {
+            return resolveApiBase(url.href);
+        }
+    }
+    catch {
+        return "";
+    }
+    return "";
 }
 function setDebugValue(el, text) {
     if (el) {

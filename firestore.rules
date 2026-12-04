@@ -45,27 +45,17 @@ service cloud.firestore {
       data.body.size() > 0 &&
       data.body.size() <= 1200 &&
       data.fid is int &&
-      isNumber(data.approvePower) &&
-      data.approvePower >= 0 &&
-      isNumber(data.denyPower) &&
-      data.denyPower >= 0 &&
-      isNumber(data.threadCount) &&
-      data.threadCount >= 0 &&
+      data.approvePower == 0 &&
+      data.denyPower == 0 &&
+      data.threadCount == 0 &&
       data.uid == request.auth.uid &&
       data.createdAt == request.time &&
       hasValidProfileFields(data);
     }
 
-    function baseApprovePower() {
-      return isNumber(resource.data.approvePower) ? resource.data.approvePower : 0;
-    }
-
-    function baseDenyPower() {
-      return isNumber(resource.data.denyPower) ? resource.data.denyPower : 0;
-    }
-
-    function baseThreadCount() {
-      return isNumber(resource.data.threadCount) ? resource.data.threadCount : 0;
+    function counterValue(data, field) {
+      let value = data.get(field, 0);
+      return isNumber(value) ? value : 0;
     }
 
     function userVotePath(postId) {
@@ -89,34 +79,44 @@ service cloud.firestore {
     }
 
     function isApproveIncrement(postId) {
-      return request.resource.data.diff(resource.data).changedKeys()
+      let previous = counterValue(resource.data, "approvePower");
+      return request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(["approvePower"]) &&
         isNumber(request.resource.data.approvePower) &&
-        request.resource.data.approvePower > baseApprovePower() &&
+        request.resource.data.approvePower > previous &&
         hasFreshUserVote(
           postId,
           "approve",
-          request.resource.data.approvePower - baseApprovePower()
+          request.resource.data.approvePower - previous
         );
     }
 
     function isDenyIncrement(postId) {
-      return request.resource.data.diff(resource.data).changedKeys()
+      let previous = counterValue(resource.data, "denyPower");
+      return request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(["denyPower"]) &&
         isNumber(request.resource.data.denyPower) &&
-        request.resource.data.denyPower > baseDenyPower() &&
+        request.resource.data.denyPower > previous &&
         hasFreshUserVote(
           postId,
           "deny",
-          request.resource.data.denyPower - baseDenyPower()
+          request.resource.data.denyPower - previous
         );
     }
 
     function isThreadIncrement() {
-      return request.resource.data.diff(resource.data).changedKeys()
+      return request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(["threadCount"]) &&
         isNumber(request.resource.data.threadCount) &&
-        request.resource.data.threadCount == baseThreadCount() + 1;
+        request.resource.data.threadCount == counterValue(resource.data, "threadCount") + 1;
+    }
+
+    function hasMatchingVoteIncrement(postId, vote) {
+      let postPath = /databases/$(database)/documents/posts/$(postId);
+      let field = vote.direction == "approve" ? "approvePower" : "denyPower";
+      let previous = counterValue(get(postPath).data, field);
+      let next = getAfter(postPath).data[field];
+      return isNumber(next) && next - previous == vote.power;
     }
 
     function isValidThread(data) {
@@ -162,9 +162,12 @@ service cloud.firestore {
           request.resource.data.uid == request.auth.uid &&
           request.resource.data.fid is int &&
           request.resource.data.direction in ["approve", "deny"] &&
-          isNumber(request.resource.data.power) &&
+          request.resource.data.power is int &&
           request.resource.data.power > 0 &&
-          request.resource.data.createdAt == request.time;
+          // Match the browser client's maximum safe integer.
+          request.resource.data.power <= 9007199254740991 &&
+          request.resource.data.createdAt == request.time &&
+          hasMatchingVoteIncrement(postId, request.resource.data);
         allow update, delete: if false;
       }
 
